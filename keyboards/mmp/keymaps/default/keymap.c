@@ -10,7 +10,7 @@ enum mmp_layers {
 };
 
 enum mmp_keycodes {
-    MMP_B1,
+    MMP_B1 = SAFE_RANGE,
     MMP_B2,
     MMP_B3,
     MMP_B4,
@@ -35,19 +35,16 @@ enum mmp_keycodes {
     MMP_B23,
     MMP_B24,
     MMP_B25,
-    MMP_B26,
-    MMP_B27
-
-
+    MMP_B26
 };
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     /*
      * ┌───┬───┬───┐
-     * │ 7 │ 8 │ 9 │
+     * │ 1 │ 2 │ 3 │
      * ├───┼───┼───┤
      * │ 4 │ 5 │ 6 │
      * ├───┼───┼───┤
-     * │ 1 │ 2 │ 3 │
+     * │ 7 │ 8 │ 9 │
      * ├───┼───┼───┘
      * │ < │ > │
      * └───┴───┘
@@ -73,26 +70,21 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
         )
 };
 
+void raw_hid_receive(uint8_t *data, uint8_t length) {
+    raw_hid_send(data, length);
+}
 
-
-void raw_hid_receive(uint8_t *data, uint8_t length) { raw_hid_send(data, length);}
-
-bool process_record_user(uint16_t keycode, keyrecord_t *record)
-{
-    // Only handle our custom keycodes on press
-    if (!record->event.pressed || keycode < MMP_B1 || keycode > MMP_B27) {
+bool process_record_user(uint16_t keycode, keyrecord_t *record) {
+    if (keycode < MMP_B1 || keycode > MMP_B26) {
         return true;
     }
 
-    uint8_t response[32] = {'M', 'M', 'P', 0, 0}; // Initialize with header
-    uint8_t button_num = keycode - MMP_B1 + 1;    // Convert keycode to button number (1-27)
-
-    // Convert button number to two-digit string
-    response[3] = '0' + (button_num / 10);  // Tens digit
-    response[4] = '0' + (button_num % 10);  // Ones digit
-
-    raw_hid_send(response, 32);
+    // Byte 5 tells the host to expect a release. Legacy firmware left it zero.
+    uint8_t button = keycode - MMP_B1 + 1;
+    uint8_t report[32] = {
+        'M', 'M', record->event.pressed ? 'P' : 'R',
+        '0' + button / 10, '0' + button % 10, 1
+    };
+    raw_hid_send(report, sizeof(report));
     return false;
-
-
 }
